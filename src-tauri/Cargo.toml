@@ -1,0 +1,14 @@
+[package]
+name = "cyber-clowne"
+version = "1.0.0"
+description = "CYBER CLOWNE Cross-Platform AI Desktop Application by AYYUB KENDA PRATAMA, CYBER CLOWNE SKULL, and TARSIER DECK"
+authors = ["AYYUB KENDA PRATAMA"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,6 @@
+{
+  "name": "CYBER CLOWNE",
+  "description": "Aplikasi AI lintas platform orisinal oleh AYYUB KENDA PRATAMA bersama komunitas CYBER CLOWNE SKULL dan TARSIER DECK.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,23 @@
+{
+  "users": [
+    {
+      "id": "f0cc8507-c9b4-4676-a141-f25b4dcc0110",
+      "email": "tarsier.1ayyub@gmail.com",
+      "name": "AYYUB DEVELOPER CLLOWN",
+      "passwordHash": "dfff45588c81005626644793081b848c3ce587651e74efc8868c41cfe24c2e7c4ef84469d6cc1184f32f445cc8f4225d0f985199b6a166002d4c901b0eb610ba",
+      "passwordSalt": "930729464e53406895870ff2acb4aa0d",
+      "legalAccepted": true,
+      "legalAcceptedAt": "2026-11-29T09:19:44.077Z",
+      "balanceIdr": 0,
+      "testerUsed": 0,
+      "hasToppedUp": false,
+      "createdAt": "2026-11-29T09:19:21.358Z"
+    }
+  ],
+  "apiKeys": [],
+  "transactions": [],
+  "settings": {
+    "whatsappNumber": "6285776540859",
+    "whatsappMessage": "Halo Customer Service CYBER CLOWNE, saya membutuhkan bantuan terkait akun/saldo saya."
+  }
+}
