@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PublicSettings } from '../types';
+import type { PublicSettings } from '../types';
 
 interface WhatsAppFabProps {
   settings: PublicSettings;

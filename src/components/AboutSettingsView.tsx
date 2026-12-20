@@ -16,7 +16,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { CyberClowneLogo } from './CyberClowneLogo';
-import { PublicSettings, UserProfile, VoucherRecord } from '../types';
+import type { PublicSettings, UserProfile, VoucherRecord } from '../types';
 
 interface AboutSettingsViewProps {
   token: string;

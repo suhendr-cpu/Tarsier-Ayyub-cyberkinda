@@ -3,32 +3,53 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      app_url:
+        description: "URL HTTPS aplikasi yang sudah dipublikasikan"
+        required: false
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
+    if: github.event_name == 'workflow_dispatch' || vars.APP_URL != ''
     runs-on: ubuntu-latest
     env:
-      APP_URL: ${{ vars.APP_URL }}
+      APP_URL: ${{ inputs.app_url || vars.APP_URL }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cek konfigurasi
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Validasi URL aplikasi
         run: |
-          for v in APP_URL KS KSP KA KP; do
-            if [ -z "${!v}" ]; then
-              echo "::error::$v belum diisi (lihat APK-SETUP.md)"; exit 1
-            fi
-          done
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const value = (process.env.APP_URL ?? '').trim();
+          if (!value) {
+            console.error('::error::Isi APP_URL di Settings > Secrets and variables > Actions > Variables, atau masukkan URL saat menjalankan workflow.');
+            process.exit(1);
+          }
+
+          let appUrl;
+          try {
+            appUrl = new URL(value);
+          } catch {
+            console.error('::error::APP_URL harus berupa URL HTTPS yang valid.');
+            process.exit(1);
+          }
+
+          if (appUrl.protocol !== 'https:' || appUrl.username || appUrl.password) {
+            console.error('::error::APP_URL harus menggunakan HTTPS dan tidak boleh berisi kredensial.');
+            process.exit(1);
+          }
+
+          const config = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+          config.server = { ...config.server, url: appUrl.toString() };
+          fs.writeFileSync('capacitor.config.json', `${JSON.stringify(config, null, 2)}\n`);
+          NODE
 
       - uses: actions/setup-node@v4
         with:
@@ -39,65 +60,37 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - uses: oven-sh/setup-bun@v2
+
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: bun install --frozen-lockfile
 
       - name: Build web (hanya frontend)
-        run: npx vite build
-
-      - name: Pasang URL aplikasi ke config Capacitor
-        run: |
-          node -e "
-          const fs=require('fs');
-          const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
-          c.server.url=process.env.APP_URL;
-          fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2));
-          "
+        run: bunx vite build
 
       - name: Siapkan project Android
         run: |
-          [ -d android ] || npx cap add android
-          npx cap sync android
+          if [ ! -d android ]; then bunx cap add android; fi
+          bunx cap sync android
 
-      - name: Versi + izin Android
+      - name: Tambahkan izin perangkat
         run: |
-          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
-          M=android/app/src/main/AndroidManifest.xml
-          for p in INTERNET CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do
-            grep -q "android.permission.$p\"" $M || sed -i "/<application/i\    <uses-permission android:name=\"android.permission.$p\" />" $M
+          manifest=android/app/src/main/AndroidManifest.xml
+          for permission in INTERNET CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do
+            if ! grep -q "android.permission.$permission\"" "$manifest"; then
+              sed -i "/<application/i\\    <uses-permission android:name=\"android.permission.$permission\" />" "$manifest"
+            fi
           done
 
-      - name: Build release APK
+      - name: Build APK untuk instalasi
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleDebug --no-daemon
 
-      - name: Tanda tangani APK
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          echo "$KS" | base64 -d > release.keystore
-          IN=android/app/build/outputs/apk/release/app-release-unsigned.apk
-          OUT=cyber-clowne-v${{ github.run_number }}.apk
-          $BT/zipalign -p -f 4 $IN aligned.apk
-          $BT/apksigner sign --ks release.keystore --ks-key-alias "$KA" \
-            --ks-pass env:KSP --key-pass env:KP --out $OUT aligned.apk
-          $BT/apksigner verify $OUT
-          rm -f release.keystore aligned.apk
-          echo "APK_FILE=$OUT" >> $GITHUB_ENV
+      - name: Siapkan artifact APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk cyber-clowne-debug.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: cyber-clowne-apk
-          path: ${{ env.APK_FILE }}
-
-      - name: Rilis (hanya untuk tag v*)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: ${{ env.APK_FILE }}
+          path: cyber-clowne-debug.apk
+          retention-days: 14

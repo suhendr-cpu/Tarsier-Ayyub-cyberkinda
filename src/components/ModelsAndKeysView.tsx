@@ -10,7 +10,8 @@ import {
   AlertTriangle,
   Code2,
 } from 'lucide-react';
-import { ApiKeySummary, CYBER_MODELS, UserProfile } from '../types';
+import { CYBER_MODELS } from '../types';
+import type { ApiKeySummary, UserProfile } from '../types';
 
 interface ModelsAndKeysViewProps {
   token: string;

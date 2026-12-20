@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ShieldAlert, Check, ScrollText } from 'lucide-react';
 import { CyberClowneLogo } from './CyberClowneLogo';
-import { UserProfile } from '../types';
+import type { UserProfile } from '../types';
 
 interface LegalGateModalProps {
   token: string;

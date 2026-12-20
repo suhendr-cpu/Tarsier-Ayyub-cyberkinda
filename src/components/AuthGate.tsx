@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Lock, Eye, EyeOff, ShieldCheck, ArrowRight, CheckCircle2, XCircle } from 'lucide-react';
 import { CyberClowneLogo } from './CyberClowneLogo';
-import { UserProfile } from '../types';
+import type { UserProfile } from '../types';
 
 interface AuthGateProps {
   onAuthenticated: (token: string, user: UserProfile) => void;

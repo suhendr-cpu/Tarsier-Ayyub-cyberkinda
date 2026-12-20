@@ -11,7 +11,8 @@ import {
   Loader2,
   SwitchCamera,
 } from 'lucide-react';
-import { ChatAttachment, GeoLocationData, ModelId, CYBER_MODELS } from '../types';
+import { CYBER_MODELS } from '../types';
+import type { ChatAttachment, GeoLocationData, ModelId } from '../types';
 
 interface MultimodalInputBarProps {
   token: string;
