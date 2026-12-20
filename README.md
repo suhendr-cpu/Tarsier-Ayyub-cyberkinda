@@ -37,9 +37,10 @@ such as `v1.0.0` to publish them on the public Releases page.
 
 ## Install on Android
 
-Download the latest APK from the
-[Build Android APK workflow](https://github.com/suhendr-cpu/Tarsier-Ayyub-cyberkinda/actions/workflows/build-apk.yml).
-The APK needs the hosted backend to use login, AI, credits, and API features.
+Download the APK from
+[the latest public Release](https://github.com/suhendr-cpu/Tarsier-Ayyub-cyberkinda/releases/latest).
+The initial APK is debug-signed and intended for installation/testing. It needs
+the hosted backend for login, AI, credits, and API features.
 
 ## Run locally
 
