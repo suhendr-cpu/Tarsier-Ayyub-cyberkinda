@@ -55,7 +55,16 @@ jobs:
         shell: pwsh
         run: node -e 'const fs = require("node:fs"); const p = "src-tauri/tauri.conf.json"; const c = JSON.parse(fs.readFileSync(p, "utf8")); c.app.windows[0].url = process.env.APP_URL; fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");'
 
+      - uses: actions/cache@v4
+        id: tauri-cache
+        with:
+          path: |
+            ~/.cargo/bin/cargo-tauri.exe
+            src-tauri/target
+          key: windows-tauri-v2-${{ hashFiles('src-tauri/Cargo.toml', 'src-tauri/tauri.conf.json') }}
+
       - name: Install Tauri CLI
+        if: steps.tauri-cache.outputs.cache-hit != 'true'
         run: cargo install tauri-cli --version "^2.0" --locked
 
       - name: Build Windows installers

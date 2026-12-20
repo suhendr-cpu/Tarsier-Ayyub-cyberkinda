@@ -30,7 +30,7 @@
     "active": true,
     "icon": ["icons/icon.ico"],
     "targets": ["nsis", "msi", "dmg", "app"],
-    "publisher": "AYYUB KENDA PRATAMA — CYBER CLOWNE SKULL & TARSIER DECK",
+    "publisher": "AYYUB KENDA PRATAMA - CYBER CLOWNE SKULL AND TARSIER DECK",
     "shortDescription": "CYBER CLOWNE AI Cross-Platform Desktop Client"
   }
 }
