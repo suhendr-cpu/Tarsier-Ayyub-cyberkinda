@@ -51,7 +51,7 @@ jobs:
           fs.writeFileSync('capacitor.config.json', `${JSON.stringify(config, null, 2)}\n`);
           NODE
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
