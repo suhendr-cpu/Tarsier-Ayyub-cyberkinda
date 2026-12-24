@@ -89,7 +89,7 @@ jobs:
       - name: Siapkan artifact APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk cyber-clowne-debug.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cyber-clowne-apk
           path: cyber-clowne-debug.apk
