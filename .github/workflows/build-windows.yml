@@ -80,7 +80,7 @@ jobs:
 
       - name: Publish Windows installers
         if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: CYBER CLOWNE ${{ inputs.release_tag || github.ref_name }}
