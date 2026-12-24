@@ -321,7 +321,25 @@ function sanitizeUser(user: StoredUser) {
 // Validation & Rate-Limiting Helpers
 // -----------------------------------------------------------------------------
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function isValidEmail(email: string): boolean {
+  if (email.length > 254 || /\s/.test(email)) return false;
+
+  const atIndex = email.indexOf('@');
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf('@')) return false;
+
+  const localPart = email.slice(0, atIndex);
+  const domain = email.slice(atIndex + 1);
+  const lastDotIndex = domain.lastIndexOf('.');
+  return (
+    localPart.length <= 64 &&
+    !localPart.startsWith('.') &&
+    !localPart.endsWith('.') &&
+    !localPart.includes('..') &&
+    lastDotIndex > 0 &&
+    lastDotIndex < domain.length - 1 &&
+    !domain.includes('..')
+  );
+}
 
 function validatePasswordStrength(password: string): string | null {
   if (typeof password !== 'string' || password.length < 8) {
@@ -522,7 +540,7 @@ async function startServer() {
     const name = String(req.body?.name || '').trim();
     const password = String(req.body?.password || '');
 
-    if (!EMAIL_REGEX.test(email)) {
+    if (!isValidEmail(email)) {
       res.status(400).json({ error: 'Format email tidak valid.' });
       return;
     }
@@ -583,7 +601,7 @@ async function startServer() {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
 
-    if (!EMAIL_REGEX.test(email) || !password) {
+    if (!isValidEmail(email) || !password) {
       res.status(400).json({ error: 'Email dan kata sandi wajib diisi dengan benar.' });
       return;
     }
@@ -1313,6 +1331,9 @@ async function startServer() {
         historyText ? `Riwayat percakapan sebelumnya:\n${historyText}\n` : '',
         contextHeader,
         `Pesan pengguna saat ini:\n${prompt || 'Analisis lampiran yang diberikan.'}`,
+        customSystemPrompt
+          ? `Instruksi tambahan dari pengguna:\n${customSystemPrompt}`
+          : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -1326,7 +1347,6 @@ async function startServer() {
       const systemInstruction = [
         PERMANENT_IDENTITY_PROMPT,
         modelConfig.systemRole,
-        customSystemPrompt ? `Instruksi tambahan pengguna: ${customSystemPrompt}` : '',
         testerConstraint,
       ]
         .filter(Boolean)
@@ -1587,7 +1607,7 @@ async function startServer() {
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
+    app.get('*', createRateLimiter('spa-fallback', 120, 60_000), (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));
     });
   }
