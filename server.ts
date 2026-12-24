@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { rateLimit } from 'express-rate-limit';
 
 // -----------------------------------------------------------------------------
 // Types & Constants
@@ -360,26 +361,17 @@ function validatePasswordStrength(password: string): string | null {
   return null;
 }
 
-const rateBuckets = new Map<string, number[]>();
-
-function createRateLimiter(bucketPrefix: string, maxRequests: number, windowMs: number) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const uid = (req as Request & { authUser?: StoredUser }).authUser?.id || 'anon';
-    const key = `${bucketPrefix}:${uid}:${ip}`;
-    const now = Date.now();
-    const history = (rateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
-    if (history.length >= maxRequests) {
-      res.status(429).json({
-        error: 'Terlalu banyak permintaan dalam waktu singkat. Tunggu beberapa detik sebelum mencoba lagi.',
-        code: 'RATE_LIMITED',
-      });
-      return;
-    }
-    history.push(now);
-    rateBuckets.set(key, history);
-    next();
-  };
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  return rateLimit({
+    windowMs,
+    limit: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'Terlalu banyak permintaan dalam waktu singkat. Tunggu beberapa detik sebelum mencoba lagi.',
+      code: 'RATE_LIMITED',
+    },
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -487,9 +479,9 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '15mb' }));
 
-  const authRateLimit = createRateLimiter('auth', 20, 60_000);
-  const aiRateLimit = createRateLimiter('ai', 25, 60_000);
-  const topupRateLimit = createRateLimiter('topup', 15, 60_000);
+  const authRateLimit = createRateLimiter(20, 60_000);
+  const aiRateLimit = createRateLimiter(25, 60_000);
+  const topupRateLimit = createRateLimiter(15, 60_000);
 
   // Health Check
   app.get('/api/health', (_req, res) => {
@@ -1607,7 +1599,7 @@ async function startServer() {
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', createRateLimiter('spa-fallback', 120, 60_000), (_req, res) => {
+    app.get('*', createRateLimiter(120, 60_000), (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));
     });
   }
