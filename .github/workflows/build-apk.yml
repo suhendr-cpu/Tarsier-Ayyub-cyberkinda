@@ -20,7 +20,7 @@ jobs:
     env:
       APP_URL: ${{ inputs.app_url || vars.APP_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Validasi URL aplikasi
         run: |
