@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { rateLimit } from 'express-rate-limit';
 
 // -----------------------------------------------------------------------------
 // Types & Constants
@@ -321,7 +322,25 @@ function sanitizeUser(user: StoredUser) {
 // Validation & Rate-Limiting Helpers
 // -----------------------------------------------------------------------------
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function isValidEmail(email: string): boolean {
+  if (email.length > 254 || /\s/.test(email)) return false;
+
+  const atIndex = email.indexOf('@');
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf('@')) return false;
+
+  const localPart = email.slice(0, atIndex);
+  const domain = email.slice(atIndex + 1);
+  const lastDotIndex = domain.lastIndexOf('.');
+  return (
+    localPart.length <= 64 &&
+    !localPart.startsWith('.') &&
+    !localPart.endsWith('.') &&
+    !localPart.includes('..') &&
+    lastDotIndex > 0 &&
+    lastDotIndex < domain.length - 1 &&
+    !domain.includes('..')
+  );
+}
 
 function validatePasswordStrength(password: string): string | null {
   if (typeof password !== 'string' || password.length < 8) {
@@ -342,26 +361,17 @@ function validatePasswordStrength(password: string): string | null {
   return null;
 }
 
-const rateBuckets = new Map<string, number[]>();
-
-function createRateLimiter(bucketPrefix: string, maxRequests: number, windowMs: number) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const uid = (req as Request & { authUser?: StoredUser }).authUser?.id || 'anon';
-    const key = `${bucketPrefix}:${uid}:${ip}`;
-    const now = Date.now();
-    const history = (rateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
-    if (history.length >= maxRequests) {
-      res.status(429).json({
-        error: 'Terlalu banyak permintaan dalam waktu singkat. Tunggu beberapa detik sebelum mencoba lagi.',
-        code: 'RATE_LIMITED',
-      });
-      return;
-    }
-    history.push(now);
-    rateBuckets.set(key, history);
-    next();
-  };
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  return rateLimit({
+    windowMs,
+    limit: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'Terlalu banyak permintaan dalam waktu singkat. Tunggu beberapa detik sebelum mencoba lagi.',
+      code: 'RATE_LIMITED',
+    },
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -469,9 +479,9 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '15mb' }));
 
-  const authRateLimit = createRateLimiter('auth', 20, 60_000);
-  const aiRateLimit = createRateLimiter('ai', 25, 60_000);
-  const topupRateLimit = createRateLimiter('topup', 15, 60_000);
+  const authRateLimit = createRateLimiter(20, 60_000);
+  const aiRateLimit = createRateLimiter(25, 60_000);
+  const topupRateLimit = createRateLimiter(15, 60_000);
 
   // Health Check
   app.get('/api/health', (_req, res) => {
@@ -522,7 +532,7 @@ async function startServer() {
     const name = String(req.body?.name || '').trim();
     const password = String(req.body?.password || '');
 
-    if (!EMAIL_REGEX.test(email)) {
+    if (!isValidEmail(email)) {
       res.status(400).json({ error: 'Format email tidak valid.' });
       return;
     }
@@ -583,7 +593,7 @@ async function startServer() {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
 
-    if (!EMAIL_REGEX.test(email) || !password) {
+    if (!isValidEmail(email) || !password) {
       res.status(400).json({ error: 'Email dan kata sandi wajib diisi dengan benar.' });
       return;
     }
@@ -1313,6 +1323,9 @@ async function startServer() {
         historyText ? `Riwayat percakapan sebelumnya:\n${historyText}\n` : '',
         contextHeader,
         `Pesan pengguna saat ini:\n${prompt || 'Analisis lampiran yang diberikan.'}`,
+        customSystemPrompt
+          ? `Instruksi tambahan dari pengguna:\n${customSystemPrompt}`
+          : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -1326,7 +1339,6 @@ async function startServer() {
       const systemInstruction = [
         PERMANENT_IDENTITY_PROMPT,
         modelConfig.systemRole,
-        customSystemPrompt ? `Instruksi tambahan pengguna: ${customSystemPrompt}` : '',
         testerConstraint,
       ]
         .filter(Boolean)
@@ -1587,7 +1599,7 @@ async function startServer() {
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
+    app.get('*', createRateLimiter(120, 60_000), (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));
     });
   }
