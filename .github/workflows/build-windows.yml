@@ -70,7 +70,7 @@ jobs:
       - name: Build Windows installers
         run: cargo tauri build --bundles msi,nsis
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cyber-clowne-windows
           path: |
